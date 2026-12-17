@@ -5,6 +5,43 @@ import Link from "next/link";
 import DOMPurify from "isomorphic-dompurify";
 import { Calendar, Tag, FileText, ChevronLeft, ChevronRight, Download } from "lucide-react";
 
+/*
+ * WHY: Legacy articles migrated from the old site carry inline styles, class/width/height/
+ *   align/color/background attrs, <font> tags and decorative images hosted on mm3-01.com (old logo GIF),
+ *   which override the prose styling and skew the page.
+ * WHAT: Defines the one-time DOMPurify setup used by sanitizeHaberHtml(): strips the legacy
+ *   presentation attributes, drops <font>/<style>/<form>/<input> tags (children kept, <style>
+ *   text content is discarded by DOMPurify itself) and removes any <img> whose host is
+ *   mm3-01.com. Links, p, br, b/strong, i/em, headings, lists, blockquote, tables and img
+ *   src/alt are untouched; same-site images (/Resimler/Haber/...) are kept.
+ * HOW: FORBID_ATTR/FORBID_TAGS for static rules + an afterSanitizeAttributes hook for the
+ *   host check. The hook is registered once at module level (module is evaluated once per
+ *   server process), NOT per request, so hooks never accumulate.
+ * Constraints: Runs server-side per request; do not call DOMPurify.removeAllHooks() anywhere.
+ * Dependencies: isomorphic-dompurify.
+ * Created: 2026-12-17 18:24 UTC
+ */
+const LEGACY_IMG_HOST = "mm3-01.com";
+
+DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+  if (node.nodeName !== "IMG") return;
+  const src = node.getAttribute("src") || "";
+  try {
+    // Host match covers mm3-01.com and any subdomain (www.mm3-01.com); relative URLs throw and are kept.
+    const host = new URL(src, "http://local.invalid").hostname.toLowerCase();
+    if (host === LEGACY_IMG_HOST || host.endsWith("." + LEGACY_IMG_HOST)) node.remove();
+  } catch {
+    /* unparsable src: leave as is, DOMPurify already vetted the URI */
+  }
+});
+
+function sanitizeHaberHtml(html: string): string {
+  return DOMPurify.sanitize(html, {
+    FORBID_ATTR: ["style", "class", "width", "height", "align", "bgcolor", "color", "face", "size", "background"],
+    FORBID_TAGS: ["font", "style", "form", "input"],
+  });
+}
+
 export default async function HaberDetayPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = await params;
   let haber: HaberDetay | null = null;
@@ -19,7 +56,7 @@ export default async function HaberDetayPage({ params }: { params: Promise<{ id:
     notFound();
   }
 
-  const cleanHtml = DOMPurify.sanitize(haber.htmlIcerigi);
+  const cleanHtml = sanitizeHaberHtml(haber.htmlIcerigi);
 
   return (
     <article className="max-w-[85rem] px-4 py-10 sm:px-6 lg:px-8 mx-auto">
@@ -79,7 +116,7 @@ export default async function HaberDetayPage({ params }: { params: Promise<{ id:
           </div>
         )}
 
-        <div className="prose prose-lg md:prose-xl max-w-none prose-slate prose-a:text-turquoise-600 hover:prose-a:text-turquoise-500 dark:prose-invert dark:prose-a:text-turquoise-400 font-sans leading-relaxed prose-headings:font-heading prose-headings:font-bold prose-p:first-of-type:first-letter:text-7xl prose-p:first-of-type:first-letter:font-heading prose-p:first-of-type:first-letter:font-black prose-p:first-of-type:first-letter:text-turquoise-600 prose-p:first-of-type:first-letter:mr-3 prose-p:first-of-type:first-letter:float-left prose-p:first-of-type:first-letter:leading-none" dangerouslySetInnerHTML={{ __html: cleanHtml }} />
+        <div className="haber-body prose prose-lg md:prose-xl max-w-none prose-slate prose-a:text-turquoise-600 hover:prose-a:text-turquoise-500 dark:prose-invert dark:prose-a:text-turquoise-400 font-sans leading-relaxed prose-headings:font-heading prose-headings:font-bold prose-p:first-of-type:first-letter:text-7xl prose-p:first-of-type:first-letter:font-heading prose-p:first-of-type:first-letter:font-black prose-p:first-of-type:first-letter:text-turquoise-600 prose-p:first-of-type:first-letter:mr-3 prose-p:first-of-type:first-letter:float-left prose-p:first-of-type:first-letter:leading-none" dangerouslySetInnerHTML={{ __html: cleanHtml }} />
 
         {/* Belgeler */}
         {haber.belgeler && haber.belgeler.length > 0 && (

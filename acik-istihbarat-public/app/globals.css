@@ -109,3 +109,63 @@ body {
     background: #334155; /* slate-700 */
   }
 }
+
+/*
+ * WHY: Legacy migrated article bodies (see sanitizeHaberHtml in app/haber/[id]/page.tsx) still
+ *   have oversized images, fixed-layout tables, empty paragraphs/<br> runs and stray alignment
+ *   that break the Tailwind `prose` look.
+ * WHAT: Scoped to the `.haber-body` wrapper only: responsive centered images/iframes, scrollable
+ *   100%-wide tables with padded cells, standard blockquote, collapsed empty <p>, left-aligned
+ *   wrapping text, normalised nested font sizes.
+ * HOW: Plain descendant selectors; colors use currentColor/opacity so they work with both
+ *   prose and dark:prose-invert.
+ * Constraints: Must not affect other pages; keep specificity low enough not to fight prose utilities.
+ * Dependencies: `haber-body` class on the wrapper div in app/haber/[id]/page.tsx.
+ * Created: 2026-12-17 18:24 UTC
+ */
+.haber-body img,
+.haber-body iframe {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 1.5rem auto;
+}
+.haber-body iframe {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+}
+.haber-body table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  table-layout: auto;
+  border-collapse: collapse;
+}
+.haber-body th,
+.haber-body td {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  vertical-align: top;
+}
+.haber-body blockquote {
+  margin: 1.5rem 0;
+  padding-left: 1rem;
+  border-left: 0.25rem solid color-mix(in srgb, currentColor 25%, transparent);
+  font-style: italic;
+}
+.haber-body p:empty {
+  display: none;
+}
+.haber-body br + br {
+  display: none;
+}
+.haber-body,
+.haber-body * {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+/* Headings are excluded so prose heading sizes survive; everything else inherits the body size. */
+.haber-body *:not(h1, h2, h3, h4, h5, h6) {
+  font-size: inherit;
+}
